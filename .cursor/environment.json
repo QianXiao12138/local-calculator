@@ -1,0 +1,9 @@
+{
+  "install": "pip install -r requirements.txt",
+  "terminals": [
+    {
+      "name": "test",
+      "command": "pytest -q"
+    }
+  ]
+}
