@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from src.history import CalculationHistory, DEFAULT_MAX_ENTRIES
+
 DIVISION_BY_ZERO_MESSAGE = "不能除以 0"
 
 
@@ -30,10 +32,19 @@ def normalize_operator(operator: str) -> str:
     return mapping.get(operator, operator)
 
 
+def format_number(value: float) -> str:
+    """Format a number for display and history entries."""
+    if value == int(value):
+        return str(int(value))
+    text = f"{value:.10f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
 class Calculator:
     """Left-to-right calculator (e.g. 1+2×3 = 9)."""
 
-    def __init__(self) -> None:
+    def __init__(self, history: CalculationHistory | None = None) -> None:
+        self._history = history or CalculationHistory()
         self.reset()
 
     def reset(self) -> None:
@@ -42,6 +53,10 @@ class Calculator:
         self._display = "0"
         self._fresh_operand = True
         self._error: str | None = None
+
+    @property
+    def history(self) -> CalculationHistory:
+        return self._history
 
     @property
     def display(self) -> str:
@@ -57,11 +72,7 @@ class Calculator:
         return float(self._display)
 
     def _set_display_number(self, value: float) -> None:
-        if value == int(value):
-            self._display = str(int(value))
-        else:
-            text = f"{value:.10f}".rstrip("0").rstrip(".")
-            self._display = text or "0"
+        self._display = format_number(value)
 
     def _clear_error(self) -> None:
         if self._error:
@@ -116,24 +127,34 @@ class Calculator:
             self._pending_op = None
             self._fresh_operand = True
 
-    def calculate(self) -> None:
+    def calculate(self) -> str | None:
+        """Evaluate the pending operation. Returns the history entry if recorded."""
         self._clear_error()
         if self._pending_op is None or self._accumulator is None:
-            return
+            return None
+
+        expression = (
+            f"{format_number(self._accumulator)}"
+            f"{self._pending_op}"
+            f"{format_number(self._current_value())}"
+        )
 
         try:
             result = apply_operation(
                 self._accumulator, self._pending_op, self._current_value()
             )
             self._set_display_number(result)
+            entry = self._history.add(expression, self._display)
             self._accumulator = None
             self._pending_op = None
             self._fresh_operand = True
+            return entry
         except DivisionByZeroError as exc:
             self._error = str(exc)
             self._accumulator = None
             self._pending_op = None
             self._fresh_operand = True
+            return None
 
     def clear(self) -> None:
         self.reset()
